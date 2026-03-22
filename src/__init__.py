@@ -1,1 +1,1 @@
-from solution import add_virtual_column
+from .solution import add_virtual_column
