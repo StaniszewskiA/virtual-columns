@@ -1,10 +1,18 @@
+import operator
 import pandas as pd
 import re
 
+from typing import Callable
 
 COLUMN_PATTERN = r"[A-Za-z_]+"
 OPERATOR_PATTERN = r"[+\-*]" # +, -, *
 ROLE_PATTERN = rf"\s*{COLUMN_PATTERN}(\s*{OPERATOR_PATTERN}\s*{COLUMN_PATTERN})*\s*"
+
+OPERATOR_DICT: dict[str, Callable] = {
+    "+": operator.add,
+    "-": operator.sub,
+    "*": operator.mul,
+}
 
 
 def _validate_new_column(new_column: str) -> bool:
@@ -17,6 +25,10 @@ def _validate_role(role_clean: str) -> bool:
 
 def _extract_columns(role_clean: str) -> list[str]:
     return [col.strip() for col in re.split(OPERATOR_PATTERN, role_clean)]
+
+
+def _extract_operators(role_clean: str) -> list[str]:
+    return re.findall(OPERATOR_PATTERN, role_clean)
 
 
 def _validate_columns_exist(columns: list[str], df: pd.DataFrame) -> bool:
@@ -48,12 +60,17 @@ def add_virtual_column(
         return pd.DataFrame([])
     
     columns: list[str] = _extract_columns(role_clean)
+    operators: list[str] = _extract_operators(role_clean)
 
     if not _validate_columns_exist(columns, df):
         return pd.DataFrame([])
     
     try:
-        result: pd.Series = df.eval(role_clean)
+        result: pd.Series = df[columns[0]]
+
+        for op, col in zip(operators, columns[1:]):
+            result = OPERATOR_DICT[op](result, df[col])
+            
     except Exception:
         return pd.DataFrame([])
     
